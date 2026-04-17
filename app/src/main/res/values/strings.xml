@@ -1,3 +1,15 @@
 <resources>
-    <string name="app_name">mobdev</string>
+    <string name="app_name">Список контактов</string>
+    <string name="contacts_title">Контакты</string>
+    <string name="contacts_empty">Контакты не найдены.</string>
+    <string name="contacts_permission_required">Для показа контактов нужно разрешение на доступ к контактам.</string>
+    <string name="contacts_permission_button">Разрешить доступ</string>
+    <string name="contacts_permission_denied">Разрешение не выдано.</string>
+    <string name="contacts_loading">Загружаем контакты…</string>
+    <string name="contact_phone">Телефон</string>
+    <string name="contact_email">Email</string>
+    <string name="contact_name_missing">Без имени</string>
+    <string name="contact_details_title">Информация о контакте</string>
+    <string name="contact_value_missing">Нет данных</string>
+    <string name="close">Закрыть</string>
 </resources>
