@@ -1,3 +1,27 @@
 <resources>
-    <string name="app_name">mobdev</string>
+    <string name="app_name">Network Chat</string>
+    <string name="login_title">Вход</string>
+    <string name="login_name_hint">Логин</string>
+    <string name="login_password_hint">Пароль</string>
+    <string name="login_button">Войти</string>
+    <string name="login_progress">Входим…</string>
+    <string name="login_error_title">Не удалось войти</string>
+    <string name="login_error_bad_credentials">Неверный логин / пароль</string>
+    <string name="login_error_network">Проверьте подключение и попробуйте ещё раз</string>
+    <string name="chats_title">Чаты</string>
+    <string name="logout_button">Выйти</string>
+    <string name="message_hint">Сообщение</string>
+    <string name="send_button">Отправить</string>
+    <string name="back_to_chats_button">К чатам</string>
+    <string name="choose_chat">Выберите чат</string>
+    <string name="empty_chats">Чатов пока нет</string>
+    <string name="empty_messages">Сообщений пока нет</string>
+    <string name="load_more">Загрузить ещё</string>
+    <string name="loading">Загрузка…</string>
+    <string name="connection_error">Не удалось загрузить данные</string>
+    <string name="unauthorized_title">Сессия истекла</string>
+    <string name="unauthorized_message">Войдите заново</string>
+    <string name="close_image">Закрыть</string>
+    <string name="image_content_description">Картинка</string>
+    <string name="selected_chat_format">%1$s, открыт</string>
 </resources>
