@@ -7,6 +7,8 @@ import okhttp3.WebSocket
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val api = ChatApi()
     private val store = SessionStore(application)
+    private val cacheStore = ChatCacheStore(application)
+    private val networkMonitor = NetworkMonitor(application, ::onNetworkChanged)
     private var webSocket: WebSocket? = null
 
     var state: AppState = AppState()
@@ -21,6 +23,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     var onEvent: ((UiEvent) -> Unit)? = null
 
     init {
+        val cachedChannels = cacheStore.readChannels()
+        val cachedMessages = cacheStore.readMessages()
+        state = state.copy(channels = cachedChannels, messages = cachedMessages)
+        networkMonitor.start()
+
         val saved = store.read()
         if (saved != null) {
             state = state.copy(
@@ -31,8 +38,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 token = saved.token
             )
             if (saved.token != null) {
-                connectWebSocket(saved.name, saved.token)
-                loadChannels()
+                if (state.isOnline) {
+                    connectWebSocket(saved.name, saved.token)
+                    loadChannels(force = true)
+                    refreshSelectedChat()
+                }
             } else {
                 login(saved.name, saved.password)
             }
@@ -90,6 +100,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadChannels(force: Boolean = false) {
         val token = state.token ?: return
+        if (!state.isOnline) return
         if (state.channelsLoading || (state.channels.isNotEmpty() && !force)) return
         state = state.copy(channelsLoading = true)
         notifyState()
@@ -97,6 +108,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             when (result) {
                 is ApiResult.Success -> {
                     state = state.copy(channels = result.value, channelsLoading = false)
+                    cacheStore.saveChannels(result.value)
                     notifyState()
                 }
 
@@ -136,6 +148,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun loadOlderMessages(chat: String? = state.selectedChat) {
         val selected = chat ?: return
         val token = state.token ?: return
+        if (!state.isOnline) return
         if (state.messagesLoading.contains(selected) || state.exhaustedChats.contains(selected)) return
         val beforeId = state.messages[selected]?.minOfOrNull { it.id }
         state = state.copy(messagesLoading = state.messagesLoading + selected)
@@ -156,6 +169,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             state.exhaustedChats
                         }
                     )
+                    cacheStore.saveMessages(selected, merged)
                     notifyState()
                 }
 
@@ -175,6 +189,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val chat = state.selectedChat ?: return
         val cleaned = text.trim()
         if (cleaned.isEmpty() || state.sending) return
+        if (!state.isOnline) {
+            onEvent?.invoke(UiEvent.OfflineSendingBlocked)
+            return
+        }
 
         state = state.copy(sending = true)
         notifyState()
@@ -208,7 +226,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         webSocket?.cancel()
         webSocket = null
         store.clearAll()
-        state = AppState()
+        state = AppState(isOnline = state.isOnline)
         notifyState()
     }
 
@@ -236,10 +254,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         webSocket?.cancel()
+        networkMonitor.stop()
         super.onCleared()
     }
 
     private fun connectWebSocket(username: String, token: String) {
+        if (!state.isOnline) return
         webSocket?.cancel()
         webSocket = api.connectWebSocket(username, token, ::mergeMessage)
     }
@@ -251,7 +271,71 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             .distinctBy { it.id }
             .sortedBy { it.id }
         state = state.copy(messages = state.messages + (chat to updated))
+        cacheStore.saveMessages(chat, updated)
         notifyState()
+    }
+
+    private fun loadNewMessages(chat: String) {
+        val token = state.token ?: return
+        if (!state.isOnline || state.messagesLoading.contains(chat)) return
+        val afterId = state.messages[chat]?.maxOfOrNull { it.id } ?: return
+        state = state.copy(messagesLoading = state.messagesLoading + chat)
+        notifyState()
+        api.messagesAfter(token, chat, afterId) { result ->
+            when (result) {
+                is ApiResult.Success -> {
+                    val merged = (state.messages[chat].orEmpty() + result.value)
+                        .distinctBy { it.id }
+                        .sortedBy { it.id }
+                    state = state.copy(
+                        messages = state.messages + (chat to merged),
+                        messagesLoading = state.messagesLoading - chat
+                    )
+                    cacheStore.saveMessages(chat, merged)
+                    notifyState()
+                }
+
+                ApiResult.Unauthorized -> handleUnauthorized()
+                is ApiResult.Failure -> {
+                    state = state.copy(messagesLoading = state.messagesLoading - chat)
+                    notifyState()
+                }
+            }
+        }
+    }
+
+    private fun refreshSelectedChat() {
+        val chat = state.selectedChat ?: return
+        if (state.messages[chat].isNullOrEmpty()) {
+            loadOlderMessages(chat)
+        } else {
+            loadNewMessages(chat)
+        }
+    }
+
+    private fun onNetworkChanged(online: Boolean) {
+        val wasOffline = !state.isOnline
+        state = state.copy(
+            isOnline = online,
+            channelsLoading = if (online) state.channelsLoading else false,
+            messagesLoading = if (online) state.messagesLoading else emptySet(),
+            sending = if (online) state.sending else false
+        )
+        notifyState()
+
+        if (!online) {
+            webSocket?.cancel()
+            webSocket = null
+            return
+        }
+
+        val username = state.username
+        val token = state.token
+        if (wasOffline && username != null && token != null) {
+            connectWebSocket(username, token)
+            loadChannels(force = true)
+            refreshSelectedChat()
+        }
     }
 
     private fun handleUnauthorized() {

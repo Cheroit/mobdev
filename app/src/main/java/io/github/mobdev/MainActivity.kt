@@ -178,6 +178,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             addView(header, matchWrapParams())
+            addOfflineBanner(state)
 
             when {
                 state.channelsLoading -> addCenteredStatus(R.string.loading)
@@ -248,12 +249,13 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             addView(header, matchWrapParams())
+            addOfflineBanner(state)
 
             if (!isExhausted || isLoading) {
                 addView(
                     MaterialButton(this@MainActivity).apply {
                         text = if (isLoading) getString(R.string.loading) else getString(R.string.load_more)
-                        isEnabled = !isLoading
+                        isEnabled = !isLoading && state.isOnline
                         setOnClickListener { viewModel.loadOlderMessages(chat) }
                     },
                     matchWrapParams(top = 8)
@@ -286,7 +288,7 @@ class MainActivity : AppCompatActivity() {
             }
             val sendButton = MaterialButton(this@MainActivity).apply {
                 text = getString(R.string.send_button)
-                isEnabled = !state.sending
+                isEnabled = !state.sending && state.isOnline
                 setOnClickListener {
                     viewModel.sendText(input.text.toString())
                     input.text.clear()
@@ -361,7 +363,25 @@ class MainActivity : AppCompatActivity() {
                 .setMessage(R.string.connection_error)
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
+
+            UiEvent.OfflineSendingBlocked -> AlertDialog.Builder(this)
+                .setMessage(R.string.offline_send_blocked)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
         }
+    }
+
+    private fun LinearLayout.addOfflineBanner(state: AppState) {
+        if (state.isOnline) return
+        addView(
+            TextView(this@MainActivity).apply {
+                text = getString(R.string.offline_status)
+                setTextColor(Color.WHITE)
+                setBackgroundColor(ContextCompat.getColor(this@MainActivity, android.R.color.darker_gray))
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+            },
+            matchWrapParams(top = 8, bottom = 8)
+        )
     }
 
     private fun LinearLayout.addCenteredStatus(textRes: Int) {

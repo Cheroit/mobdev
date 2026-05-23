@@ -73,6 +73,27 @@ class ChatApi {
         }
     }
 
+    fun messagesAfter(
+        token: String,
+        chat: String,
+        afterId: Long,
+        callback: (ApiResult<List<ChatMessage>>) -> Unit
+    ) {
+        val url = baseUrl.newBuilder()
+            .addPathSegment("channel")
+            .addPathSegment(chat)
+            .addQueryParameter("limit", PAGE_SIZE.toString())
+            .addQueryParameter("lastKnownId", afterId.toString())
+            .addQueryParameter("reverse", "false")
+            .build()
+        val request = authorizedBuilder(token).url(url).get().build()
+        enqueue(request, callback) { response ->
+            response.body?.string().orEmpty()
+                .asMessageArray()
+                .sortedBy { it.id }
+        }
+    }
+
     fun sendText(
         token: String,
         from: String,

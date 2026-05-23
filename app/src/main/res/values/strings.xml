@@ -19,6 +19,8 @@
     <string name="load_more">Загрузить ещё</string>
     <string name="loading">Загрузка…</string>
     <string name="connection_error">Не удалось загрузить данные</string>
+    <string name="offline_status">Нет сети. Показаны сохранённые данные.</string>
+    <string name="offline_send_blocked">Нет сети. Отправка сообщений временно недоступна.</string>
     <string name="unauthorized_title">Сессия истекла</string>
     <string name="unauthorized_message">Войдите заново</string>
     <string name="close_image">Закрыть</string>
